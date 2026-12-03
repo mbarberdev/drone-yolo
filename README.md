@@ -2,8 +2,6 @@
 
 A YOLO26s object detector for a drone security camera. It finds small quadcopters (under 250 g) flying across the frame at 1 to 5 m/s and keeps birds, airplanes and helicopters from being reported as drones.
 
-**Author:** Max ([mbarberdev](https://github.com/mbarberdev))
-
 ## Summary
 
 | | |
