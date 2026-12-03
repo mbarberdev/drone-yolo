@@ -1,0 +1,10 @@
+# ByteTrack tuned for small drones moving 1-5 m/s across a fixed security camera.
+# Lower thresholds keep weak (tiny / blurred) detections attached to an existing track;
+# a longer buffer survives brief misses (drone passing a busy background).
+tracker_type: bytetrack
+track_high_thresh: 0.30
+track_low_thresh: 0.08
+new_track_thresh: 0.35   # starting a NEW drone track needs a confident detection (fewer false alarms)
+track_buffer: 60         # ~2 s at 30 fps
+match_thresh: 0.85
+fuse_score: True

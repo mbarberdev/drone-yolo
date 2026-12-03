@@ -1,0 +1,101 @@
+{
+  "baseline_illimax": {
+    "imgsz": 1280,
+    "mAP50_all": 0.9868649298624443,
+    "mAP50_95_all": 0.7467046255069718,
+    "drone_AP50": 0.9518846433146102,
+    "drone_AP50_95": 0.6711683787833364,
+    "conf": 0.25,
+    "drone_recall": 0.9221871713985279,
+    "drone_precision": 0.9796146327841385,
+    "drone_F1": 0.9500338524035206,
+    "recall_by_size": {
+      "tiny": [
+        0.9131736526946108,
+        334
+      ],
+      "small": [
+        0.8986975397973951,
+        691
+      ],
+      "medium": [
+        0.8931484502446982,
+        1226
+      ],
+      "large": [
+        0.9575016097875081,
+        1553
+      ]
+    },
+    "false_alarm_rate_no_drone_images": 0.016891891891891893,
+    "no_drone_images": 296,
+    "lookalike_called_drone": 0,
+    "lookalike_images": 220
+  },
+  "s1_base640": {
+    "imgsz": 640,
+    "mAP50_all": 0.9518606192033663,
+    "mAP50_95_all": 0.6858590186763367,
+    "drone_AP50": 0.9655532341699941,
+    "drone_AP50_95": 0.6864694111526755,
+    "conf": 0.25,
+    "drone_recall": 0.9534700315457413,
+    "drone_precision": 0.9896316507503411,
+    "drone_F1": 0.9712143526576518,
+    "recall_by_size": {
+      "tiny": [
+        0.907185628742515,
+        334
+      ],
+      "small": [
+        0.934876989869754,
+        691
+      ],
+      "medium": [
+        0.9518760195758564,
+        1226
+      ],
+      "large": [
+        0.9729555698647778,
+        1553
+      ]
+    },
+    "false_alarm_rate_no_drone_images": 0.016891891891891893,
+    "no_drone_images": 296,
+    "lookalike_called_drone": 3,
+    "lookalike_images": 220
+  },
+  "s2_hires": {
+    "imgsz": 1280,
+    "mAP50_all": 0.9525901226200756,
+    "mAP50_95_all": 0.6300874632375022,
+    "drone_AP50": 0.9647421957650862,
+    "drone_AP50_95": 0.6570440909124745,
+    "conf": 0.25,
+    "drone_recall": 0.9582018927444795,
+    "drone_precision": 0.9714818763326226,
+    "drone_F1": 0.9647961884595023,
+    "recall_by_size": {
+      "tiny": [
+        0.9431137724550899,
+        334
+      ],
+      "small": [
+        0.9450072358900145,
+        691
+      ],
+      "medium": [
+        0.9616639477977161,
+        1226
+      ],
+      "large": [
+        0.9645846748229234,
+        1553
+      ]
+    },
+    "false_alarm_rate_no_drone_images": 0.06756756756756757,
+    "no_drone_images": 296,
+    "lookalike_called_drone": 14,
+    "lookalike_images": 220
+  }
+}

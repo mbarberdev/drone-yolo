@@ -1,0 +1,10 @@
+# torch / torchvision are installed by setup.bat from the CUDA index (or plain PyPI on a Mac)
+ultralytics>=8.4.225
+huggingface_hub[hf_xet]>=0.30
+albumentations>=1.4.6
+onnx>=1.17
+onnxslim>=0.1.82
+onnxruntime>=1.20
+lap>=0.5.12
+pyyaml
+opencv-python
