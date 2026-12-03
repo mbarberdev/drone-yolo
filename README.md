@@ -1,65 +1,168 @@
-# drone-yolo: a YOLO26 small-drone detector and tracker
+# drone-yolo
 
-Detects and tracks small quadcopters (under 250 g) crossing a fixed security camera at about 1–5 m/s, and keeps birds, airplanes and helicopters from being reported as drones.
+A YOLO26s object detector for a drone security camera. It finds small quadcopters (under 250 g) flying across the frame at 1 to 5 m/s and keeps birds, airplanes and helicopters from being reported as drones.
 
-## Quick start (Windows, NVIDIA GPU)
+**Author:** Max ([mbarberdev](https://github.com/mbarberdev))
 
-1. Unzip this folder somewhere outside OneDrive, e.g. `C:\Users\<you>\drone-yolo`.
-2. Double-click **`run_all.bat`**. To get a sanity check in a few hours first, open a terminal in the folder and run `run_all.bat --profile quick`.
-3. Leave it running. It keeps the PC awake and logs to `logs\pipeline.log`. If it stops for any reason (reboot, closed window, error), run it again: finished steps are skipped and training resumes from the last epoch.
+## Summary
 
-When it finishes, `results\SUMMARY.md` has the scores and `results\final\` has the model.
+| | |
+|---|---|
+| Model | YOLO26s, 9.95M parameters, fine-tuned from COCO weights |
+| Classes | `0 drone`, `1 bird`, `2 airplane`, `3 helicopter` (only drone is reported at run time) |
+| Final weights | `results/final/drone_yolo26s.pt` (20 MB) and `results/final/drone_yolo26s.onnx` (38 MB) |
+| Input size | 640 x 640 |
+| Training data | 181,606 training images, 18,510 validation images, 15,141 test images |
+| Training | Two stages on an RTX 4070: 12 epochs at 640 px (7.2 h), then 8 epochs at 1280 px (2.0 h) |
 
-**Disk:** datasets go to `%USERPROFILE%\drone-yolo-data`, about 90 GB at peak. To use another drive, run `set DRONE_DATA=D:\drone-yolo-data` before `run_all.bat`.
+### Results (4,000 held-out test images, confidence 0.25)
 
-## What the pipeline does
+| Model | Recall | Precision | Drone AP50 | Drone AP50-95 | False alarms on no-drone images |
+|---|---|---|---|---|---|
+| **Stage 1, 640 px (final)** | **95.3%** | **99.0%** | **0.966** | **0.686** | **1.7%** |
+| Stage 2, 1280 px | 95.8% | 97.1% | 0.965 | 0.657 | 6.8% |
 
-| Step | What | Why |
-|---|---|---|
-| download | Seraphim Drone Detection Dataset (83k drone images) and Master-Reservoir (40k drone/bird/helicopter/airplane images, DetFly + AOD4), from Hugging Face | Broad drone variety, plus labelled look-alikes |
-| build | Merges both into 4 classes (`0 drone, 1 bird, 2 airplane, 3 helicopter`). Splits are group-aware so frames of one video don't leak between train and test. Adds motion-blurred copies of 12% of drone images. | Look-alike classes teach "bird ≠ drone". Blur mimics a 1–5 m/s drone smearing during the exposure. |
-| s1 | Fine-tune COCO-pretrained **YOLO26s** at 640 px | Basic training: learn what drones look like |
-| s2 | Continue at **1280 px** | Small-object pass. A 250 g drone is only a few pixels wide at 50 m+. |
-| mine | Run s2 over the training set and collect every missed drone and false alarm | Find what the model still gets wrong |
-| s3 | Fine-tune on those hard images (×3) mixed with a random sample | Iterative training aimed at its specific weaknesses |
-| eval | Compare against the pretrained `illimax/yolo26n-drone` baseline on the held-out test set: drone AP, recall by drone size (tiny, small, medium), false-alarm rate, look-alikes called drone | Pick the best stage on evidence |
-| export | Copy the best model to `results/final/drone_yolo26s.pt`, plus `.onnx` | Ready for the camera app |
+Stage 1 is the final model because it raises the fewest false alarms. Stage 2 (`results/s2_hires/best.pt`) finds more tiny, distant drones (94.3% against 90.7%) and is kept for setups where range matters more than an occasional false alert. Full numbers are in `results/SUMMARY.md` and `results/metrics.json`.
 
-Profiles and every hyperparameter are in `config.yaml`.
+### Repository layout
 
-## Using the model
-
-```bash
-# track drones in a video (or --source 0 for a webcam), prints each track's on-screen speed
-.venv\Scripts\python.exe scripts\track_video.py --source clip.mp4 --show
+```
+config.yaml                    training profiles and hyperparameters
+configs/drone_bytetrack.yaml   tracker settings for small, fast drones
+scripts/pipeline.py            download, build dataset, train, evaluate, export
+scripts/track_video.py         detection and tracking on a video or webcam
+results/                       trained weights, metrics and training charts
 ```
 
-`configs/drone_bytetrack.yaml` tunes ByteTrack for this case. It keeps faint or blurred detections attached to an existing track, survives about 2 s of misses, and requires a confident detection to start a new drone track.
+## Using the model on macOS or Linux
 
-## Running individual steps
-
-```bash
-.venv\Scripts\python.exe scripts\pipeline.py --only eval          # re-evaluate
-.venv\Scripts\python.exe scripts\pipeline.py --only mine s3 eval  # another hard-example round
-```
-
-To run a fresh hard-example round, delete the `mine`, `train:s3_hardneg` and `final` entries from `drone-yolo-data\state.json` and the `runs\s3_hardneg` folder, then run the second command above.
-
-## Moving to the Mac later
-
-Push this folder to GitHub (`.gitignore` already excludes the venv, logs and datasets). The trained weights in `results/` are small enough to commit. On the Mac:
+### 1. Install
 
 ```bash
-python3 -m venv .venv && source .venv/bin/activate
-pip install torch torchvision && pip install -r requirements.txt
-python scripts/pipeline.py --profile quick   # uses Apple's MPS GPU automatically
-pip install coremltools && yolo export model=results/final/drone_yolo26s.pt format=coreml imgsz=1280   # CoreML for macOS/iOS apps
+git clone https://github.com/mbarberdev/drone-yolo
+cd drone-yolo
+python3 -m venv .venv
+source .venv/bin/activate
 ```
 
-Re-downloading the datasets on the Mac takes about 50 GB. To iterate on your own footage, add labelled images to `drone-yolo-data/dataset/train/images` and `.../labels`, then do a fresh hard-example round as described above.
+Install PyTorch for your machine:
 
-## Licences and credits
+```bash
+# macOS (Apple Silicon uses its GPU automatically) or Linux with an NVIDIA GPU
+pip install torch torchvision
 
-- Seraphim Drone Detection Dataset: Ł. Grzybowski / Seraphim Defence Systems, CC BY 4.0
-- Master-Reservoir (DetFly + AOD4): CC BY 4.0
-- Ultralytics YOLO26 and the `illimax/yolo26n-drone` baseline: AGPL-3.0. Models trained with Ultralytics inherit AGPL unless you hold an Ultralytics Enterprise licence. Keep the repo open-source or check the terms before commercial use.
+# Linux without a GPU
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+```
+
+Then the rest:
+
+```bash
+pip install -r requirements.txt
+```
+
+Check which device will be used (prints `cuda`, `mps` or `cpu`):
+
+```bash
+python -c "import torch; print('cuda' if torch.cuda.is_available() else 'mps' if torch.backends.mps.is_available() else 'cpu')"
+```
+
+### 2. Track drones in a video or a webcam
+
+```bash
+# video file: saves an annotated copy to results/tracked.mp4 and prints each track's speed in pixels per second
+python scripts/track_video.py --source path/to/video.mp4 --imgsz 640
+
+# webcam with a live window (press q to quit)
+python scripts/track_video.py --source 0 --imgsz 640 --show
+```
+
+On macOS the first webcam run asks for camera permission for your terminal app. Allow it in System Settings, Privacy and Security, Camera, then run the command again.
+
+To try the longer-range stage 2 model, add `--weights results/s2_hires/best.pt --imgsz 1280`.
+
+### 3. Run detection on images
+
+```bash
+yolo predict model=results/final/drone_yolo26s.pt source=path/to/images imgsz=640 conf=0.25 classes=0 save=True
+```
+
+Annotated images are saved under `runs/detect/predict`.
+
+### 4. Use it from Python
+
+```python
+from ultralytics import YOLO
+
+model = YOLO("results/final/drone_yolo26s.pt")
+
+# single image
+for box in model("frame.jpg", imgsz=640, conf=0.25, classes=[0])[0].boxes:
+    print(box.xyxy.tolist(), float(box.conf))
+
+# video stream with tracking
+for r in model.track("video.mp4", imgsz=640, conf=0.25, classes=[0], stream=True,
+                     tracker="configs/drone_bytetrack.yaml"):
+    if r.boxes.id is not None:
+        print(r.boxes.id.tolist(), r.boxes.xywh.tolist())
+```
+
+`conf` is the confidence threshold. Raise it for fewer false alarms, lower it to catch fainter drones.
+
+### 5. Without PyTorch (ONNX)
+
+`results/final/drone_yolo26s.onnx` runs with ONNX Runtime on any platform:
+
+```bash
+yolo predict model=results/final/drone_yolo26s.onnx source=path/to/video.mp4 imgsz=640 classes=0
+```
+
+For a native macOS or iOS app, export to Core ML:
+
+```bash
+pip install coremltools
+yolo export model=results/final/drone_yolo26s.pt format=coreml imgsz=640
+```
+
+## Resuming training on macOS
+
+The Windows `.bat` files do not apply on a Mac. Run the Python scripts directly from the activated environment.
+
+### 1. Get the data back
+
+The datasets are not stored in this repo. This downloads about 50 GB and rebuilds the training set, so leave about 100 GB free:
+
+```bash
+python scripts/pipeline.py --profile fast8h --only download build
+```
+
+Data goes to `~/drone-yolo-data`. To use another drive, set it first, for example `export DRONE_DATA=/Volumes/External/drone-yolo-data`.
+
+### 2. Set batch sizes for the Mac
+
+Automatic batch sizing only works on NVIDIA GPUs, so on a Mac replace each `batch: 0.70` in `config.yaml` with a whole number. Start with `batch: 8` for the 640 px stages and `batch: 2` for the 1280 px stages, and raise them if memory allows. Apple Silicon trains much slower than the RTX 4070 used here, so expect several times the epoch times listed above.
+
+### 3. Pick up where training stopped
+
+The next planned step is stage 3: find the images the model gets wrong, then retrain on them. To run it from the saved weights:
+
+```bash
+mkdir -p ~/drone-yolo-data/runs/s1_base640/weights ~/drone-yolo-data/runs/s2_hires/weights
+cp results/s1_base640/best.pt ~/drone-yolo-data/runs/s1_base640/weights/best.pt
+cp results/s2_hires/best.pt ~/drone-yolo-data/runs/s2_hires/weights/best.pt
+
+caffeinate -i python scripts/pipeline.py --profile fast8h --only mine s3 eval
+```
+
+`caffeinate -i` keeps the Mac awake while it runs. When it finishes, `results/SUMMARY.md` compares all stages and the best one is copied to `results/final/`. If a run is interrupted, run the same command again and it resumes from the last finished epoch.
+
+### 4. Or fine-tune the final model on new data
+
+To keep training the final model directly, for example after adding labeled frames from your own camera to `~/drone-yolo-data/dataset/train/images` and `.../labels`:
+
+```bash
+yolo detect train model=results/final/drone_yolo26s.pt data=$HOME/drone-yolo-data/dataset/data.yaml \
+  imgsz=640 epochs=10 batch=8 lr0=0.002 device=mps project=$HOME/drone-yolo-data/runs name=finetune
+```
+
+On Linux with an NVIDIA GPU use `device=0`. New weights are saved to `~/drone-yolo-data/runs/finetune/weights/best.pt`.
